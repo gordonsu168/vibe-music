@@ -124,13 +124,11 @@ export class AudioEngine {
                     break;
                 case 'Error':
                     // Authentic 1985 Super Mario Bros "Game Over" Screen Theme
-                    // Progression: F Major -> Db Major -> C Major
+                    // C5→G4→E4→C4 (descending C arpeggio) → F4→G4 (iv-I plagal cadence, ritardando)
                     code = `stack(
-  // Right Hand (Melody): C - G - E - A B A - Ab Bb Ab - G
-  sound("square").note("c5 ~ g4 ~ e4 ~ a4 b4 a4 g#4 a#4 g#4 g4 ~ ~ ~").sustain(0.15).gain(0.4),
-  // Left Hand (Bass Chords): F - Db - C
-  sound("triangle").note("~ ~ ~ ~ ~ ~ f3 ~ ~ c#3 ~ ~ c3 ~ ~ ~").gain(0.5)
-).slow(2)`;
+  note("c5 g4 e4 [c4 ~] f4 [g4 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]").s("square").gain(0.2),
+  note("[c3 ~] g2 e2 [c2 ~] f2 [g2 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]").s("triangle").gain(0.3)
+).slow(2).once()`;
                     break;
             }
         } else {
