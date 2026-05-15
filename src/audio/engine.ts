@@ -1,14 +1,40 @@
 import puppeteer, { Browser, Page } from 'puppeteer-core';
 import path from 'path';
+import http from 'http';
+import fs from 'fs';
 
 export class AudioEngine {
     private browser: Browser | null = null;
     private page: Page | null = null;
+    private server: http.Server | null = null;
 
     async init() {
         // Need to find the correct Chrome/Chromium executable path for macOS
-        // Usually it's in Applications. 
         const executablePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+        // Start a local HTTP server to serve the HTML file. 
+        // This prevents the "AudioWorkletNode cannot be created" error caused by file:// protocol security.
+        const filePath = path.join(__dirname, 'index.html');
+        this.server = http.createServer((req, res) => {
+            fs.readFile(filePath, (err, data) => {
+                if (err) {
+                    res.writeHead(500);
+                    res.end('Error loading index.html');
+                } else {
+                    res.writeHead(200, { 'Content-Type': 'text/html' });
+                    res.end(data);
+                }
+            });
+        });
+
+        await new Promise<void>((resolve) => {
+            this.server!.listen(0, '127.0.0.1', () => {
+                resolve();
+            });
+        });
+
+        const address = this.server.address();
+        const port = typeof address === 'object' && address ? address.port : 8080;
 
         this.browser = await puppeteer.launch({
             executablePath,
@@ -26,10 +52,9 @@ export class AudioEngine {
         this.page = await this.browser.newPage();
         
         // Expose a way to log browser console to node console for debugging
-        this.page.on('console', msg => console.log('Browser:', msg.text()));
+        // this.page.on('console', msg => console.log('Browser:', msg.text()));
 
-        const filePath = path.join(__dirname, 'index.html');
-        await this.page.goto(`file://${filePath}`);
+        await this.page.goto(`http://127.0.0.1:${port}`);
 
         // Wait for and initialize the audio engine in the browser
         await this.page.waitForFunction('typeof window.startAudioEngine === "function"');
@@ -42,49 +67,65 @@ export class AudioEngine {
     async play(state: 'Idle' | 'Thinking' | 'Generating' | 'Error', promptText: string = '') {
         if (!this.page) return;
 
-        let code = '';
-        
-        // Analyze prompt to determine vibe
         const text = promptText.toLowerCase();
         const isUrgent = text.includes('fix') || text.includes('error') || text.includes('bug');
         const isCreative = text.includes('create') || text.includes('design') || text.includes('make');
         const promptLength = promptText.length;
-        
-        // Base notes and instruments
-        let thinkingNote = "<c3 e3>";
-        let generatingArp = "c4 d4 e4 g4";
-        let generatingSynth = "square";
-        
-        if (isUrgent) {
-            thinkingNote = "<c2 d2>"; // Lower, more tense
-            generatingArp = "c3 d#3 f3 g3"; // Minor scale
-            generatingSynth = "sawtooth";
-        } else if (isCreative) {
-            thinkingNote = "<e3 g3>"; // Major, uplifting
-            generatingArp = "e4 g4 a4 c5"; // Pentatonic
-            generatingSynth = "triangle";
-        }
 
-        // Speed based on prompt length
-        const baseSpeed = promptLength > 50 ? 4 : 2;
-        const genSpeed = promptLength > 50 ? 8 : 4;
+        // Beautiful chord progressions
+        // Dreamy: I - vi - IV - V in C (C - Am - F - G)
+        const dreamChords = "<[c4 e4 g4 b4] [a3 c4 e4 g4] [f3 a3 c4 f4] [g3 b3 d4 g4]>";
+        const upliftChords = "<[c4 e4 g4 c5] [g3 b3 d4 g4] [a3 c4 e4 a4] [f3 a3 c4 f4]>";
+        const tenseChords = "<[c4 d#4 g4] [g#3 c4 d#4] [f3 g#3 c4] [g3 b3 d4 f4]>";
+
+        const chordProg = isUrgent ? tenseChords
+            : isCreative ? upliftChords
+            : dreamChords;
+
+        // Arpeggio patterns
+        const dreamArp = "<[c4 e4 g4 b4 c5] [a3 c4 e4 g4 a4] [f3 a3 c4 f4 a4] [g3 b3 d4 g4 b4]>";
+        const upliftArp = "<[c4 e4 g4 c5 e5] [g3 b3 d4 g4 b4] [a3 c4 e4 a4 c5] [f3 a3 c4 f4 a4]>";
+        const tenseArp = "<[c4 d#4 g4 c5] [g#3 c4 d#4 g#4] [f3 g#3 c4 f4] [g3 b3 d4 g4]>";
+
+        const arpPattern = isUrgent ? tenseArp
+            : isCreative ? upliftArp
+            : dreamArp;
+
+        const speed = promptLength > 50 ? 1.5 : 1;
+
+        let code = '';
 
         switch (state) {
             case 'Idle':
-                // Very ambient, slow
-                code = `s("sine").room(0.8).cutoff(400).sustain(4).slow(2)`;
+                // Ethereal ambient — slow-evolving pad with sparkles
+                code = `stack(
+  note("${chordProg}").slow(6).s("sine").room(0.92).gain(0.22).cutoff(500).shape(0.4),
+  note("<c2 ~ g2 ~ a2 ~ f2 ~>".slow(6)).s("triangle").room(0.85).gain(0.15).cutoff(180).shape(0.3),
+  note("~ ~ ~ <[c5 e5] [g4 b4]>".slow(6)).s("sine").room(0.8).gain(0.1).cutoff(3000)
+)`;
                 break;
             case 'Thinking':
-                // Steady, anticipation based on prompt
-                code = `note("${thinkingNote}").s("triangle").fast(${baseSpeed}).room(0.2)`;
+                // Gentle anticipation — warm pulse with bass
+                code = `stack(
+  note("${chordProg}".slow(${3 / speed})).s("triangle").room(0.55).gain(0.3).cutoff(800).shape(0.2),
+  note("<c2 ~ ~ ~ g2 ~ ~ ~>".slow(${3 / speed})).s("sine").room(0.7).gain(0.2).cutoff(250),
+  note("~ ~ ~ <c4 e4>".slow(${3 / speed})).s("triangle").room(0.5).gain(0.15).cutoff(1500)
+)`;
                 break;
             case 'Generating':
-                // Fast flow based on prompt
-                code = `note("${generatingArp}".fast(${genSpeed})).s("${generatingSynth}").room(0.5).delay(0.5)`;
+                // Flow state — cascading arpeggio with harmony
+                code = `stack(
+  note("${arpPattern}".fast(${speed})).s("triangle").room(0.45).delay(0.3).gain(0.32).cutoff(1200),
+  note("${chordProg}".slow(4)).s("sine").room(0.82).gain(0.18).cutoff(400).shape(0.5),
+  note("<c2 ~ g2 ~ a2 ~ f2 ~>".slow(4)).s("triangle").room(0.75).gain(0.15).cutoff(200)
+)`;
                 break;
             case 'Error':
-                // Dissonant, abrupt
-                code = `note("c2 d#2 f#2").s("sawtooth").gain(0.8).distort(0.5)`;
+                // Dissonant but musical — not jarring
+                code = `stack(
+  note("<[c2 d#2] [f#2 a2]>".slow(2)).s("sawtooth").room(0.4).gain(0.25).cutoff(350).shape(0.3),
+  note("<c1 ~ f#1 ~>".slow(3)).s("sine").room(0.5).gain(0.15).cutoff(100)
+)`;
                 break;
         }
 
@@ -99,6 +140,9 @@ export class AudioEngine {
     async stop() {
         if (this.browser) {
             await this.browser.close();
+        }
+        if (this.server) {
+            this.server.close();
         }
     }
 }

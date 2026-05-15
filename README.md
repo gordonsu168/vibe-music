@@ -1,65 +1,73 @@
 # Vibe Music CLI (`vibe`) 🎵
 
-A terminal wrapper that brings **live-coding music (via Strudel)** to your AI CLI workflows. It listens to what you type and how the AI responds, dynamically generating ambient, electronic music based on the context.
+**vibe-music** is an experimental, transparent terminal wrapper that brings **live-coding electronic music (via Strudel)** to your AI CLI workflows (like `claude-code`, `gemini-cli`, etc.). 
 
-## How It Works
+It listens to your typing patterns and the AI's response streams to dynamically generate ambient, generative music based on the context—creating a deeply immersive, "flow state" coding environment.
 
-`vibe` intercepts the standard input (`stdin`) and standard output (`stdout`) of any CLI tool you run through it. 
-It uses a hidden headless Chrome browser to run [Strudel](https://strudel.cc/), a live-coding music environment based on the Web Audio API.
+---
 
-### The 4 States of Vibe
-1. **Idle:** Waiting for your input. (Slow, ambient `sine` waves).
-2. **Thinking:** You just pressed Enter. (A steady pulsing `triangle` wave acting as a heartbeat).
-3. **Generating:** The AI is rapidly streaming output. (Fast arpeggios using `square` or `sawtooth` waves).
-4. **Error:** The process exited with a non-zero code. (Dissonant, distorted chords).
+## 🎯 Current Project Status (MVP)
 
-### Prompt-Driven Vibe (Phase 2)
-The music dynamically alters based on the text you typed right before hitting enter!
-* **Urgent Mode:** If your prompt contains `fix`, `bug`, or `error`, the music shifts to a minor scale with aggressive sawtooth synths.
-* **Creative Mode:** If your prompt contains `create`, `design`, or `make`, the music shifts to an uplifting pentatonic scale.
-* **High Load Mode:** If your prompt is very long (>50 characters), the BPM/speed of the Thinking and Generating music doubles to reflect the complexity.
+The core engine is built, tested, and fully functional. We have successfully overcome several challenging technical hurdles to ensure a seamless experience:
 
-## Installation
+*   **100% UI Transparency:** By utilizing macOS native `script` side-channel logging and `stdio: 'inherit'`, `vibe` passes full TTY control back to the target CLI. This means interactive tools (like Claude) retain their colors, spinners, and interactive prompts flawlessly. `vibe` is completely invisible on your screen.
+*   **Audio Engine CORS Bypass:** Browsers block Web Audio API (`AudioWorklet`) from `file://` URLs. We solved this by spinning up an ephemeral local HTTP server inside the Node wrapper to serve the Strudel HTML engine.
+*   **Invisible Background Execution:** Puppeteer launches Chrome with `headless: false` (to bypass OS audio restrictions) but immediately moves the window coordinates to `-2000, -2000`, making it a true, silent background service.
+*   **Native Synthesis:** We dropped external audio samples in favor of Web Audio's built-in synthesizers (`sine`, `square`, `triangle`, `sawtooth`) for zero-dependency, instant startup.
 
-This project is built with Node.js and TypeScript.
+## 🎵 How The Music Works
+
+### 1. The 4 Activity States
+The Node wrapper heuristically analyzes the data stream and keystroke pauses to determine the current state:
+1.  **Idle:** You are thinking/typing. (Slow, ambient `sine` waves).
+2.  **Thinking:** You just pressed Enter. (A steady pulsing `triangle` wave acting as an anticipation heartbeat).
+3.  **Generating:** The AI is rapidly streaming text. (Fast, energetic arpeggios using `square` or `sawtooth` waves).
+4.  **Error:** The process exited with a non-zero code. (Dissonant, distorted chords).
+
+### 2. Prompt-Driven Vibe
+The wrapper intercepts the text you typed right before hitting Enter to inject "emotion" into the music:
+*   **Urgent Mode:** If your prompt contains `fix`, `bug`, or `error`, the music shifts to a tense minor scale (`<c2 d2>`) with aggressive sawtooth synths.
+*   **Creative Mode:** If your prompt contains `create`, `design`, or `make`, the music shifts to an uplifting pentatonic scale (`<e3 g3>`) with bright triangle synths.
+*   **High Load Mode:** If your prompt is long (>50 characters), the BPM of the generating music doubles, reflecting the AI's heavy lifting.
+
+---
+
+## 🚀 Open Roadmap (Plan for Tomorrow)
+
+This file serves as our save point. Tomorrow, we can pick up from here and expand the project in any of the following directions:
+
+### Phase 3: Advanced Musicality (Strudel Enhancements)
+*   **Richer Arrangements:** Upgrade the current simple synthesizers to multi-track Strudel patterns (e.g., adding hi-hats, snares, generative basslines, and reverb effects).
+*   **Dynamic Transitions:** Implement crossfading or smoother BPM ramping between the `Idle` and `Generating` states to make it sound like a continuous DJ mix.
+
+### Phase 4: CLI Deep Integration
+*   **Tool-Specific Hooks:** Detect *which* CLI is running (e.g., `claude` vs `gemini`) and assign a unique sonic "theme" or key signature to each assistant.
+*   **Command Execution Sensing:** If the AI agent starts executing a local shell command (e.g., running tests or building), play a specific "working/compiling" sound effect.
+
+### Phase 5: Architecture & Polish
+*   **Cross-Platform Support:** The current 100% transparent logging relies on the macOS `script` command. We need a robust fallback or equivalent (like `unbuffer` or `pty.js` compiled reliably) for Linux/Windows.
+*   **Configurability:** Allow users to pass flags like `vibe --theme lofi claude` to choose different music genres.
+
+---
+
+## 💻 Installation & Usage
+
+**Prerequisites:** macOS, Node.js.
 
 ```bash
-# Clone or navigate to the project directory
 cd vibe-music
-
-# Install dependencies
 npm install
-
-# Build the TypeScript files
 npm run build
-
-# Link the CLI globally so you can use 'vibe' anywhere
 npm link
 ```
 
-## Usage
+Simply prepend `vibe` to your normal workflow:
 
-Simply prepend `vibe` to whatever CLI command you normally run!
-
-**Test with the mock AI script:**
 ```bash
+# Chat with AI natively, but with music!
+vibe claude
+vibe gemini
+
+# Or test with the mock script:
 vibe node mock-ai.js
 ```
-
-**Use with real AI Assistants:**
-```bash
-vibe claude-code
-# or
-vibe gemini
-# or even just a normal shell!
-vibe bash
-```
-
-## Troubleshooting
-* **No Sound:** Headless Chrome sometimes blocks Web Audio. The wrapper is configured to launch Chrome with `headless: false` but moves the window completely off-screen (`-2000, -2000`) so it doesn't bother you.
-* **Process Won't Exit:** `Ctrl+C` is properly intercepted by the wrapper to gracefully close the audio engine before terminating the wrapped process.
-
-## Built With
-* [Node.js `child_process`](https://nodejs.org/api/child_process.html)
-* [Puppeteer-core](https://pptr.dev/)
-* [Strudel Web Audio](https://strudel.cc/)

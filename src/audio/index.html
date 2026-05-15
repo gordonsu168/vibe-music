@@ -16,7 +16,8 @@
             try {
                 const { evaluate } = await initStrudel({
                     preamble: `
-                        setcps(1)
+                        setcps(0.8)
+                        scale("C major")
                     `
                 });
                 evaluateCode = evaluate;
