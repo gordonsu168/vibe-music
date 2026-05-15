@@ -72,3 +72,12 @@ vibe gemini
 # Or test with the mock script:
 vibe node mock-ai.js
 ```
+
+### 🧪 Testing Scripts & Experiments
+
+We have several standalone testing scripts to try out different audio capabilities and engine features without running the full CLI wrapper:
+
+*   `node test-mario.js` - A clean, optimized 8-bit Mario theme using pure Strudel square and triangle waves, complete with retro white noise percussion.
+*   `node test-gameover2.js` - Tests the dissonant game over/error state sounds.
+*   `node test-once.js` & `node test-once-coin.js` - Short, one-shot sound effect tests (e.g. coin collection).
+*   `node test-error.js` - Simulates the error state transition.
