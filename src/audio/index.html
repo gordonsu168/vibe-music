@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vibe Music Audio Engine</title>
+</head>
+<body>
+    <h1>Strudel Audio Engine</h1>
+    <script type="module">
+        // Using strudel web module from unpkg
+        import { initStrudel } from 'https://unpkg.com/@strudel/web@latest/dist/index.mjs';
+
+        let evaluateCode = null;
+
+        window.startAudioEngine = async () => {
+            try {
+                const { evaluate } = await initStrudel({
+                    preamble: `
+                        setcps(1)
+                    `
+                });
+                evaluateCode = evaluate;
+                console.log('Audio engine ready');
+                return true;
+            } catch (error) {
+                console.error('Failed to start audio engine:', error);
+                return false;
+            }
+        };
+
+        window.playPattern = (code) => {
+            if (evaluateCode) {
+                try {
+                    evaluateCode(code);
+                } catch (error) {
+                    console.error('Error playing pattern:', error);
+                }
+            } else {
+                console.warn('Audio engine not initialized yet');
+            }
+        };
+    </script>
+</body>
+</html>
