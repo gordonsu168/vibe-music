@@ -44,9 +44,10 @@ This file serves as our save point. Tomorrow, we can pick up from here and expan
 *   **Tool-Specific Hooks:** Detect *which* CLI is running (e.g., `claude` vs `gemini`) and assign a unique sonic "theme" or key signature to each assistant.
 *   **Command Execution Sensing:** If the AI agent starts executing a local shell command (e.g., running tests or building), play a specific "working/compiling" sound effect.
 
-### Phase 5: Architecture & Polish
+### Phase 5: Architecture & Themes (The "8-Bit" Update)
+*   **Theme Engine:** Refactor the audio generator to support a registry of switchable themes. Allow users to pass flags like `vibe --theme nes claude` or `vibe --theme lofi gemini`.
+*   **Chiptune / 8-Bit Styles:** Implement a native "Super Mario/NES" style theme using pure Strudel `square` and `triangle` waves, zero reverb, and rapid arpeggios to authentically simulate retro game console audio.
 *   **Cross-Platform Support:** The current 100% transparent logging relies on the macOS `script` command. We need a robust fallback or equivalent (like `unbuffer` or `pty.js` compiled reliably) for Linux/Windows.
-*   **Configurability:** Allow users to pass flags like `vibe --theme lofi claude` to choose different music genres.
 
 ---
 

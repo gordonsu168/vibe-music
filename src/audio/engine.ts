@@ -7,6 +7,11 @@ export class AudioEngine {
     private browser: Browser | null = null;
     private page: Page | null = null;
     private server: http.Server | null = null;
+    private theme: string;
+
+    constructor(theme: string = 'default') {
+        this.theme = theme;
+    }
 
     async init() {
         // Need to find the correct Chrome/Chromium executable path for macOS
@@ -62,6 +67,15 @@ export class AudioEngine {
             // @ts-ignore
             return window.startAudioEngine();
         });
+
+        // initAudioOnFirstClick was registered inside initStrudel. Now click to
+        // fire its mousedown listener which resumes AudioContext + loads worklets.
+        // The dispatchEvent in startAudioEngine handles this, but a real click
+        // via Puppeteer is belt-and-suspenders.
+        await this.page.mouse.click(10, 10);
+
+        // Give worklet modules time to load after the click
+        await new Promise(r => setTimeout(r, 500));
     }
 
     async play(state: 'Idle' | 'Thinking' | 'Generating' | 'Error', promptText: string = '') {
@@ -76,7 +90,52 @@ export class AudioEngine {
 
         let code = '';
 
-        if (isUrgent) {
+        if (this.theme === 'nes') {
+            // Authentic Super Mario Bros Themes transcribed for Strudel
+            switch (state) {
+                case 'Idle':
+                    // Mario Underworld Theme (slow, waiting, mysterious)
+                    code = `stack(
+  note("[c4 ~ ~ ~ a3 ~ ~ ~ a#3 ~ ~ ~ ~ ~ ~ ~]").s("square").gain(0.15).shape(0.5),
+  note("[c3 ~ ~ ~ a2 ~ ~ ~ a#2 ~ ~ ~ ~ ~ ~ ~]").s("triangle").gain(0.25)
+).slow(2)`;
+                    break;
+                case 'Thinking':
+                    // Coin sound (anticipation) - play exactly once per enter press
+                    code = `note("b5 e6 ~ ~").s("square").gain(0.15).fast(2).once()`;
+                    break;
+                case 'Generating':
+                    if (isUrgent) {
+                        // Starman (Invincibility) Theme!
+                        code = `stack(
+  note("[c5 c5 c5 ~ c5 d5 ~ ~ b4 b4 b4 ~ b4 c5 ~ ~]").s("square").gain(0.2).shape(0.5),
+  note("[c3 ~ c3 ~ c3 ~ c3 ~ g2 ~ g2 ~ g2 ~ g2 ~]").s("triangle").gain(0.25)
+).slow(${1.5 / speedMultiplier})`;
+                    } else {
+                        // Super Mario Bros Main Overworld Theme!
+                        // Using < > to play one measure per cycle
+                        const marioMelody = "<[e5 e5 ~ e5 ~ c5 e5 ~ g5 ~ ~ ~ g4 ~ ~ ~] [c5 ~ ~ g4 ~ ~ e4 ~ ~ a4 ~ b4 ~ a#4 a4 ~] [g4 e5 g5 a5 ~ f5 g5 ~ e5 ~ c5 d5 b4 ~ ~ ~]>";
+                        const marioBass = "<[d3 d3 ~ d3 ~ d3 d3 ~ g3 ~ ~ ~ g2 ~ ~ ~] [e3 ~ ~ c3 ~ ~ c3 ~ ~ f3 ~ g3 ~ f#3 f3 ~] [e3 c4 e4 f4 ~ d4 e4 ~ c4 ~ a3 b3 g3 ~ ~ ~]>";
+                        code = `stack(
+  note("${marioMelody}").s("square").gain(0.2).shape(0.4),
+  note("${marioBass}").s("triangle").gain(0.25)
+).slow(${2 / speedMultiplier})`;
+                    }
+                    break;
+                case 'Error':
+                    // Authentic 1985 Super Mario Bros "Game Over" Screen Theme
+                    // Progression: F Major -> Db Major -> C Major
+                    code = `stack(
+  // Right Hand (Melody): C - G - E - A B A - Ab Bb Ab - G
+  sound("square").note("c5 ~ g4 ~ e4 ~ a4 b4 a4 g#4 a#4 g#4 g4 ~ ~ ~").sustain(0.15).gain(0.4),
+  // Left Hand (Bass Chords): F - Db - C
+  sound("triangle").note("~ ~ ~ ~ ~ ~ f3 ~ ~ c#3 ~ ~ c3 ~ ~ ~").gain(0.5)
+).slow(2)`;
+                    break;
+            }
+        } else {
+            // Default theme logic
+            if (isUrgent) {
             // Aggressive, tense, minor scale, sawtooth, distortion
             const chordProg = "<[c4 d#4 g4] [g#3 c4 d#4] [f3 g#3 c4] [g3 b3 d4 f4]>";
             const arpPattern = "<[c4 d#4 g4 c5] [g#3 c4 d#4 g#4] [f3 g#3 c4 f4] [g3 b3 d4 g4]>";
@@ -175,12 +234,18 @@ export class AudioEngine {
                     break;
             }
         }
+        } // end of else block for default theme
 
         if (code) {
-            await this.page.evaluate((strudelCode) => {
-                // @ts-ignore
-                window.playPattern(strudelCode);
-            }, code);
+            try {
+                await this.page.evaluate((strudelCode) => {
+                    // @ts-ignore
+                    window.playPattern(strudelCode);
+                }, code);
+            } catch (err) {
+                // Ignore detached frame errors if the process is exiting
+                // and the browser is being closed concurrently.
+            }
         }
     }
 

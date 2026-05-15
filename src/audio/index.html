@@ -17,10 +17,16 @@
                 const { evaluate } = await initStrudel({
                     preamble: `
                         setcps(0.8)
-                        scale("C major")
                     `
                 });
                 evaluateCode = evaluate;
+
+                // initStrudel calls initAudioOnFirstClick which registers a
+                // mousedown listener to resume AudioContext + load worklets.
+                // Puppeteer clicks happen outside the page lifecycle, so we
+                // dispatch a mousedown manually to fire that listener.
+                document.dispatchEvent(new MouseEvent('mousedown'));
+
                 console.log('Audio engine ready');
                 return true;
             } catch (error) {

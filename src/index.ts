@@ -6,9 +6,16 @@ import path from 'path';
 import os from 'os';
 
 async function main() {
-    const args = process.argv.slice(2);
+    let args = process.argv.slice(2);
+    let theme = 'default';
+
+    if (args.length >= 2 && args[0] === '--theme') {
+        theme = args[1];
+        args = args.slice(2);
+    }
+
     if (args.length === 0) {
-        console.error("Usage: vibe <command> [args...]");
+        console.error("Usage: vibe [--theme <name>] <command> [args...]");
         process.exit(1);
     }
 
@@ -16,7 +23,7 @@ async function main() {
     const commandArgs = args.slice(1);
 
     // Initialize audio engine silently
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(theme);
     await engine.init();
     await engine.play('Idle');
 
@@ -127,10 +134,14 @@ async function main() {
             setTimeout(async () => {
                 await engine.stop();
                 process.exit(exitCode ?? 1);
-            }, 3000);
+            }, 6000);
         } else {
-            await engine.stop();
-            process.exit(0);
+            // Give a short grace period to allow any concurrent 'Generating' state 
+            // from the last output chunk to resolve before tearing down the browser.
+            setTimeout(async () => {
+                await engine.stop();
+                process.exit(0);
+            }, 500);
         }
     });
 }
